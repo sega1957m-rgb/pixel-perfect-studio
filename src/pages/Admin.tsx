@@ -18,6 +18,7 @@ import StudioPicker from "@/components/admin/StudioPicker";
 import InlineEdit from "@/components/admin/InlineEdit";
 import ThumbnailEdit from "@/components/admin/ThumbnailEdit";
 import { uploadWithProgress } from "@/lib/uploadWithProgress";
+import { getNextcloudPlaybackUrl } from "@/lib/nextcloudShare";
 
 type Quality = "4K" | "Full HD" | "HD" | "SD";
 type Category = "Scene" | "BTS" | "Interview" | "Bonus Scene" | "Bloopers" | "Striptease" | "Photoshoot";
@@ -46,6 +47,8 @@ const Admin = () => {
   const [videoDesc, setVideoDesc] = useState("");
   const [videoQuality, setVideoQuality] = useState<Quality>("HD");
   const [videoCategory, setVideoCategory] = useState<Category>("Scene");
+  const [videoSource, setVideoSource] = useState<"upload" | "nextcloud">("upload");
+  const [nextcloudUrl, setNextcloudUrl] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [thumbFile, setThumbFile] = useState<File | null>(null);
   const [videoStudioIds, setVideoStudioIds] = useState<string[]>([]);
@@ -168,13 +171,23 @@ const Admin = () => {
 
   const uploadVideo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!videoFile) return;
+    const sharedVideoUrl = videoSource === "nextcloud" ? getNextcloudPlaybackUrl(nextcloudUrl) : null;
+    if (videoSource === "upload" && !videoFile) return;
+    if (videoSource === "nextcloud" && !sharedVideoUrl) {
+      toast.error("Collez un lien HTTPS valide accessible sans compte ni mot de passe.");
+      return;
+    }
     setUploadingVideo(true);
     setVideoProgress(0);
     setThumbProgress(0);
     try {
-      const vPath = `${crypto.randomUUID()}-${videoFile.name}`;
-      const { publicUrl: videoUrl } = await uploadWithProgress("videos", vPath, videoFile, setVideoProgress);
+      let videoUrl = sharedVideoUrl || "";
+      let vPath = `nextcloud:${sharedVideoUrl}`;
+      if (videoSource === "upload" && videoFile) {
+        vPath = `${crypto.randomUUID()}-${videoFile.name}`;
+        const uploadedVideo = await uploadWithProgress("videos", vPath, videoFile, setVideoProgress);
+        videoUrl = uploadedVideo.publicUrl;
+      }
 
       let thumbUrl: string | null = null;
       let thumbPath: string | null = null;
@@ -197,7 +210,7 @@ const Admin = () => {
       }
 
       toast.success("Vidéo ajoutée");
-      setVideoTitle(""); setVideoDesc(""); setVideoFile(null); setThumbFile(null); setVideoStudioIds([]);
+      setVideoTitle(""); setVideoDesc(""); setVideoFile(null); setNextcloudUrl(""); setThumbFile(null); setVideoStudioIds([]);
       setVideoCategory("Scene");
       refresh();
     } catch (err: any) {
@@ -300,6 +313,14 @@ const Admin = () => {
           <Card className="p-6">
             <h2 className="font-serif text-xl mb-4">Ajouter une vidéo</h2>
             <form onSubmit={uploadVideo} className="space-y-3">
+              <div className="flex flex-wrap gap-2" aria-label="Source de la vidéo">
+                <Button type="button" variant={videoSource === "upload" ? "default" : "outline"} aria-pressed={videoSource === "upload"} onClick={() => setVideoSource("upload")}>
+                  Depuis mon appareil
+                </Button>
+                <Button type="button" variant={videoSource === "nextcloud" ? "default" : "outline"} aria-pressed={videoSource === "nextcloud"} onClick={() => setVideoSource("nextcloud")}>
+                  Depuis Nextcloud
+                </Button>
+              </div>
               <Input placeholder="Titre" value={videoTitle} onChange={e => setVideoTitle(e.target.value)} required />
               <Textarea placeholder="Description" value={videoDesc} onChange={e => setVideoDesc(e.target.value)} />
               <div className="grid grid-cols-2 gap-3">
@@ -325,23 +346,31 @@ const Admin = () => {
                   </Select>
                 </div>
               </div>
+              {videoSource === "upload" ? (
+                <div>
+                  <Label className="text-xs">Fichier vidéo</Label>
+                  <Input type="file" accept="video/*" onChange={e => setVideoFile(e.target.files?.[0] || null)} required />
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label htmlFor="nextcloud-video-url" className="text-xs">Lien de partage Nextcloud</Label>
+                  <Input id="nextcloud-video-url" type="url" inputMode="url" placeholder="https://mon-serveur/s/…" value={nextcloudUrl} onChange={e => setNextcloudUrl(e.target.value)} required />
+                  <p className="text-xs text-muted-foreground">Le lien doit être public, sans connexion ni mot de passe. La vidéo reste sur votre serveur et sera lue directement.</p>
+                </div>
+              )}
               <div>
-                <Label className="text-xs">Fichier vidéo</Label>
-                <Input type="file" accept="video/*" onChange={e => setVideoFile(e.target.files?.[0] || null)} required />
-              </div>
-              <div>
-                <Label className="text-xs">Miniature (image)</Label>
+                <Label className="text-xs">Miniature (envoyée sur le site)</Label>
                 <Input type="file" accept="image/*" onChange={e => setThumbFile(e.target.files?.[0] || null)} />
               </div>
               <StudioPicker studios={studios} selected={videoStudioIds} onChange={setVideoStudioIds} label="Affecter à des studios (optionnel)" />
               {uploadingVideo && (
                 <div className="space-y-2">
-                  <div>
+                  {videoSource === "upload" && <div>
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>Vidéo</span><span>{videoProgress}%</span>
                     </div>
                     <Progress value={videoProgress} className="h-2" />
-                  </div>
+                  </div>}
                   {thumbFile && (
                     <div>
                       <div className="flex justify-between text-xs text-muted-foreground">
@@ -353,7 +382,7 @@ const Admin = () => {
                 </div>
               )}
               <Button type="submit" disabled={uploadingVideo}>
-                <Upload className="h-4 w-4 mr-2" /> {uploadingVideo ? `Envoi… ${videoProgress}%` : "Uploader la vidéo"}
+                <Upload className="h-4 w-4 mr-2" /> {uploadingVideo ? (videoSource === "upload" ? `Envoi… ${videoProgress}%` : "Ajout en cours…") : (videoSource === "upload" ? "Uploader la vidéo" : "Ajouter depuis Nextcloud")}
               </Button>
             </form>
           </Card>
