@@ -23,6 +23,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cover_url?: string | null
           created_at?: string
@@ -52,6 +53,7 @@ export type Database = {
           url: string
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           created_at?: string
@@ -88,6 +90,7 @@ export type Database = {
           created_at: string
           studio_id: string
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           created_at?: string
@@ -121,6 +124,7 @@ export type Database = {
           studio_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           studio_id: string
@@ -157,6 +161,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cover_url?: string | null
           created_at?: string
@@ -182,6 +187,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -211,6 +217,7 @@ export type Database = {
           updated_at: string
           video_url: string
         }
+        ComputedFields: never
         Insert: {
           category?: Database["public"]["Enums"]["video_category"]
           created_at?: string
