@@ -360,7 +360,7 @@ const Admin = () => {
               )}
               <div>
                 <Label className="text-xs">Miniature (envoyée sur le site)</Label>
-                <Input type="file" accept="image/*" onChange={e => setThumbFile(e.target.files?.[0] || null)} />
+                <Input type="file" accept="image/*" required={videoSource === "nextcloud"} onChange={e => setThumbFile(e.target.files?.[0] || null)} />
               </div>
               <StudioPicker studios={studios} selected={videoStudioIds} onChange={setVideoStudioIds} label="Affecter à des studios (optionnel)" />
               {uploadingVideo && (
